@@ -1,0 +1,591 @@
+{% extends "chat/base.html" %}
+{% block title %}{{ session.name }} — DocuChat{% endblock %}
+
+{% block extra_head %}
+<style>
+html,body{height:100%;overflow:hidden}
+.layout{display:flex;height:100vh;overflow:hidden}
+
+/* ════════════════════ SIDEBAR ════════════════════ */
+.sidebar{width:320px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;transition:width .25s,opacity .2s}
+.sidebar.collapsed{width:0;opacity:0;pointer-events:none}
+
+.sb-head{padding:18px 20px 14px;border-bottom:1px solid var(--border)}
+.sb-logo-row{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.sb-mark{width:30px;height:30px;border-radius:var(--r8);background:linear-gradient(135deg,#e8923a,#b85c1a);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.sb-brand{font-size:.88rem;font-weight:600;letter-spacing:-.02em}
+.sb-back{background:none;border:none;color:var(--text3);font-size:.75rem;padding:4px 8px;border-radius:var(--r4);cursor:pointer;transition:color .12s;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.sb-back:hover{color:var(--text)}
+
+.sb-section{padding:14px 20px;border-bottom:1px solid var(--border)}
+.sb-label{font-size:.62rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:9px}
+.sess-title{font-size:.9rem;font-weight:500;color:var(--text);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sess-meta{font-size:.68rem;color:var(--text3);font-family:var(--mono)}
+
+/* API key */
+.key-row{display:flex;gap:7px}
+.key-in{flex:1;background:var(--panel3);border:1px solid var(--border2);border-radius:var(--r8);color:var(--text);font-family:var(--mono);font-size:.76rem;padding:8px 10px;outline:none;transition:border-color .15s}
+.key-in:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--aglow)}
+.key-in::placeholder{color:var(--text3)}
+.btn-xs{background:var(--accent);color:#fff;border:none;border-radius:var(--r8);font-size:.72rem;font-weight:600;padding:0 11px;cursor:pointer;transition:opacity .12s;white-space:nowrap}
+.btn-xs:hover{opacity:.85}
+.conn-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;font-size:.65rem;font-weight:500;margin-top:6px}
+.chip-on{background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.25);color:var(--green)}
+.chip-off{background:rgba(85,85,85,.1);border:1px solid rgba(85,85,85,.2);color:var(--text3)}
+.chip-dot{width:5px;height:5px;border-radius:50%;background:currentColor}
+.chip-on .chip-dot{box-shadow:0 0 5px var(--green)}
+
+/* Upload zone */
+.drop-zone{border:1.5px dashed var(--border2);border-radius:var(--r12);padding:18px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;position:relative}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--accent);background:var(--adim)}
+.drop-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.drop-ico{font-size:22px;margin-bottom:6px}
+.drop-txt{font-size:.78rem;color:var(--text2);font-weight:500}
+.drop-sub{font-size:.68rem;color:var(--text3);margin-top:3px}
+
+.btn-process{width:100%;margin-top:10px;background:var(--accent);color:#fff;border:none;border-radius:var(--r8);font-size:.8rem;font-weight:600;padding:9px;cursor:pointer;transition:opacity .15s,transform .12s;box-shadow:0 2px 10px rgba(204,120,50,.3)}
+.btn-process:hover{opacity:.9;transform:translateY(-1px)}
+.btn-process:disabled{opacity:.45;cursor:default;transform:none}
+
+/* Indexed docs */
+.doc-list{display:flex;flex-direction:column;gap:4px}
+.doc-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--r8);background:var(--panel2);border:1px solid var(--border)}
+.doc-ico{font-size:13px;flex-shrink:0;width:24px;height:24px;border-radius:5px;background:var(--adim);border:1px solid rgba(204,120,50,.2);display:flex;align-items:center;justify-content:center}
+.doc-name{flex:1;font-size:.74rem;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc-del{background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;padding:2px 4px;border-radius:3px;transition:color .12s;flex-shrink:0;opacity:0}
+.doc-row:hover .doc-del{opacity:1}
+.doc-del:hover{color:var(--red)}
+.chunk-badge{font-size:.62rem;color:var(--text3);font-family:var(--mono)}
+
+/* Status */
+.status-bar{display:flex;align-items:center;gap:7px;padding:8px 10px;border-radius:var(--r8);font-size:.76rem}
+.status-ready{background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.18);color:var(--green)}
+.status-idle{background:var(--panel2);border:1px solid var(--border);color:var(--text3)}
+.status-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}
+.status-ready .status-dot{box-shadow:0 0 5px var(--green)}
+
+/* Controls */
+.ctrl-row{display:flex;gap:7px;padding:14px 20px}
+.btn-ghost{flex:1;background:transparent;border:1px solid var(--border2);color:var(--text2);border-radius:var(--r8);font-size:.75rem;padding:7px;cursor:pointer;transition:border-color .15s,color .15s}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ════════════════════ TOPBAR ════════════════════ */
+.main-col{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+
+.topbar{display:flex;align-items:center;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--border);gap:12px;flex-shrink:0}
+.topbar-toggle{background:none;border:1px solid var(--border2);border-radius:var(--r8);color:var(--text2);width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer;transition:border-color .15s,color .15s;flex-shrink:0}
+.topbar-toggle:hover{border-color:var(--accent);color:var(--accent)}
+.topbar-title{font-size:.88rem;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar-sub{font-size:.68rem;color:var(--text3);margin-top:1px}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.model-tag{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--border2);border-radius:var(--r8);padding:5px 10px;font-size:.68rem;font-family:var(--mono);color:var(--text2)}
+.model-dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+
+/* ════════════════════ CHAT ════════════════════ */
+.chat-area{flex:1;overflow-y:auto;padding:24px 20px}
+.chat-inner{max-width:700px;margin:0 auto}
+
+/* empty state */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 32px;text-align:center;gap:12px}
+.empty-ico{width:50px;height:50px;border-radius:var(--r12);background:var(--panel2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:22px}
+.empty-t{font-size:.95rem;font-weight:600;letter-spacing:-.01em}
+.empty-s{font-size:.8rem;color:var(--text3);max-width:280px;line-height:1.6}
+
+/* messages */
+.msg{display:flex;align-items:flex-start;gap:11px;margin-bottom:18px}
+.msg.user{flex-direction:row-reverse}
+.av{width:28px;height:28px;border-radius:var(--r8);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;margin-top:2px}
+.av.user{background:var(--panel3);border:1px solid var(--border2);color:var(--text2);font-size:.62rem}
+.av.ai{background:linear-gradient(135deg,#e8923a,#b85c1a);color:#fff;font-size:13px;box-shadow:0 2px 8px rgba(204,120,50,.3)}
+.bub{max-width:78%;padding:10px 14px;border-radius:var(--r16);font-size:.88rem;line-height:1.7}
+.bub.user{background:var(--panel3);border:1px solid var(--border2);border-top-right-radius:var(--r4)}
+.bub.ai{background:var(--panel2);border:1px solid var(--border);border-top-left-radius:var(--r4)}
+.bub-meta{font-size:.63rem;color:var(--text3);margin-top:4px;padding:0 2px}
+
+/* typing indicator */
+.typing-dots{display:inline-flex;gap:4px;align-items:center;padding:4px 2px}
+.typing-dots span{width:6px;height:6px;border-radius:50%;background:var(--text3);animation:bounce .9s infinite}
+.typing-dots span:nth-child(2){animation-delay:.15s}
+.typing-dots span:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+
+/* ════════════════════ INPUT BAR ════════════════════ */
+.input-bar{padding:14px 20px 16px;background:var(--panel);border-top:1px solid var(--border);flex-shrink:0}
+.input-wrap{max-width:700px;margin:0 auto;display:flex;gap:9px;align-items:flex-end}
+.input-box{flex:1;background:var(--panel3);border:1px solid var(--border2);border-radius:var(--r12);color:var(--text);font-size:.88rem;padding:11px 14px;outline:none;transition:border-color .15s,box-shadow .15s;resize:none;max-height:120px;overflow-y:auto;line-height:1.5}
+.input-box:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--aglow)}
+.input-box::placeholder{color:var(--text3)}
+.send-btn{width:38px;height:38px;border-radius:var(--r8);background:var(--accent);border:none;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:opacity .15s,transform .12s;flex-shrink:0;box-shadow:0 2px 8px rgba(204,120,50,.3)}
+.send-btn:hover{opacity:.9;transform:translateY(-1px)}
+.send-btn:disabled{opacity:.4;cursor:default;transform:none}
+.input-hint{font-size:.65rem;color:var(--text3);text-align:center;margin-top:7px}
+
+/* Progress bar */
+.progress-wrap{margin-top:8px;display:none}
+.progress-track{height:3px;background:var(--border2);border-radius:99px;overflow:hidden}
+.progress-bar{height:100%;background:var(--accent);border-radius:99px;width:0;transition:width .3s}
+.progress-lbl{font-size:.66rem;color:var(--text3);margin-top:4px}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--panel2);border:1px solid var(--border2);border-radius:var(--r8);padding:9px 15px;font-size:.78rem;color:var(--text);box-shadow:0 4px 16px rgba(0,0,0,.4);transform:translateY(6px);opacity:0;transition:all .2s;z-index:200}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.ok{border-left:3px solid var(--green)}
+.toast.err{border-left:3px solid var(--red)}
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="layout">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-head">
+      <div class="sb-logo-row">
+        <div class="sb-mark">✦</div>
+        <span class="sb-brand">DocuChat</span>
+        <a href="/" class="sb-back" style="margin-left:auto">← All sessions</a>
+      </div>
+      <!-- Session name -->
+      <div class="sess-title" id="sessTitle" title="{{ session.name }}">{{ session.name }}</div>
+      <div class="sess-meta">{{ session.documents.count }} doc(s) · {{ session.messages.count }} messages</div>
+    </div>
+
+    <!-- API Key -->
+    <div class="sb-section">
+      <div class="sb-label">API Key</div>
+      <div class="key-row">
+        <input class="key-in" id="apiIn" type="password"
+               placeholder="gsk_••••••••••••" value="{{ groq_key }}">
+        <button class="btn-xs" onclick="saveKey()">Save</button>
+      </div>
+      <div class="conn-chip {% if groq_key %}chip-on{% else %}chip-off{% endif %}" id="connChip">
+        <span class="chip-dot"></span>
+        <span id="connLbl">{% if groq_key %}Connected{% else %}Not connected{% endif %}</span>
+      </div>
+    </div>
+
+    <!-- Upload -->
+    <div class="sb-section">
+      <div class="sb-label">Upload PDFs</div>
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="pdfInput" multiple accept=".pdf" onchange="filesChosen()">
+        <div class="drop-ico">📄</div>
+        <div class="drop-txt">Drop PDFs here or click</div>
+        <div class="drop-sub" id="dropSub">Multiple files supported</div>
+      </div>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+        <div class="progress-lbl" id="progressLbl">Processing…</div>
+      </div>
+      <button class="btn-process" id="processBtn" disabled onclick="processFiles()">
+        ⚡ Index Documents
+      </button>
+    </div>
+
+    <!-- Indexed docs -->
+    <div class="sb-section" style="flex:1;overflow-y:auto">
+      <div class="sb-label">Indexed Documents</div>
+
+      <!-- Status -->
+      <div class="status-bar {% if chain_ready %}status-ready{% else %}status-idle{% endif %}" id="statusBar">
+        <span class="status-dot"></span>
+        <span id="statusTxt">{% if chain_ready %}Ready for queries{% else %}Upload documents to begin{% endif %}</span>
+      </div>
+
+      <div class="doc-list" id="docList" style="margin-top:10px">
+        {% for doc in documents %}
+        <div class="doc-row" id="doc-{{ doc.id }}">
+          <div class="doc-ico">📄</div>
+          <span class="doc-name" title="{{ doc.original_name }}">{{ doc.original_name|truncatechars:26 }}</span>
+          <button class="doc-del" onclick="deleteDoc({{ doc.id }})">✕</button>
+        </div>
+        {% empty %}
+        <div style="font-size:.74rem;color:var(--text3);padding:6px 2px" id="noDocsMsg">No documents yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="ctrl-row">
+      <button class="btn-ghost" onclick="clearChat()">Clear chat</button>
+      <button class="btn-ghost" onclick="if(confirm('Rename session?')){let n=prompt('New name:',document.getElementById('sessTitle').textContent.trim());if(n)renameSession(n)}">Rename</button>
+    </div>
+  </aside>
+
+  <!-- ── Main ── -->
+  <div class="main-col">
+
+    <!-- Top bar -->
+    <div class="topbar">
+      <button class="topbar-toggle" id="sidebarToggle" onclick="toggleSidebar()" title="Toggle sidebar">☰</button>
+      <div>
+        <div class="topbar-title" id="topbarTitle">{{ session.name }}</div>
+        <div class="topbar-sub" id="topbarSub">
+          {% if chain_ready %}{{ session.documents.count }} doc(s) indexed{% else %}No documents indexed{% endif %}
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="model-tag"><span class="model-dot"></span>llama-3.3-70b</div>
+      </div>
+    </div>
+
+    <!-- Chat area -->
+    <div class="chat-area" id="chatArea">
+      <div class="chat-inner" id="chatInner">
+
+        {% if not chain_ready %}
+        <div class="empty" id="emptyState">
+          <div class="empty-ico">📂</div>
+          <div class="empty-t">No documents indexed</div>
+          <div class="empty-s">Upload PDFs in the sidebar and click Index Documents to begin.</div>
+        </div>
+        {% else %}
+        <!-- Greeting -->
+        <div class="msg" id="greetMsg">
+          <div class="av ai">✦</div>
+          <div>
+            <div class="bub ai">
+              Ready. I've indexed documents from this session.
+              Ask me anything about the content.
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Existing messages -->
+        {% for msg in messages %}
+        <div class="msg {% if msg.role == 'user' %}user{% endif %}">
+          <div class="av {% if msg.role == 'user' %}user{% else %}ai{% endif %}">
+            {% if msg.role == 'user' %}You{% else %}✦{% endif %}
+          </div>
+          {% if msg.role == 'user' %}
+          <div class="bub user">{{ msg.content }}</div>
+          {% else %}
+          <div>
+            <div class="bub ai">{{ msg.content }}</div>
+            <div class="bub-meta">DocuChat · AI-generated</div>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+
+      </div>
+    </div>
+
+    <!-- Input bar -->
+    <div class="input-bar">
+      <div class="input-wrap">
+        <textarea class="input-box" id="questionBox"
+          placeholder="Ask a question about your documents…"
+          rows="1" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()" {% if not chain_ready %}disabled{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </div>
+      <div class="input-hint">Enter to send · Shift+Enter for new line · Answers grounded in your documents</div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SESSION_ID = '{{ session.id }}';
+const CSRF       = '{{ csrf_token }}';
+let sidebarOpen  = true;
+let isProcessing = false;
+let isSending    = false;
+
+/* ── Toast ── */
+function toast(msg, type='ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.className = 'toast', 2800);
+}
+
+/* ── Sidebar toggle ── */
+function toggleSidebar() {
+  sidebarOpen = !sidebarOpen;
+  document.getElementById('sidebar').classList.toggle('collapsed', !sidebarOpen);
+}
+
+/* ── Auto-collapse sidebar after ready ── */
+function collapseSidebar() {
+  sidebarOpen = false;
+  document.getElementById('sidebar').classList.add('collapsed');
+}
+
+/* ── Textarea auto-resize ── */
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+/* ── Scroll to bottom ── */
+function scrollDown() {
+  const area = document.getElementById('chatArea');
+  area.scrollTop = area.scrollHeight;
+}
+scrollDown();
+
+/* ── API Key ── */
+async function saveKey() {
+  const key = document.getElementById('apiIn').value.trim();
+  await fetch('/api/key/', {
+    method:'POST',
+    headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
+    body: JSON.stringify({key})
+  });
+  const chip = document.getElementById('connChip');
+  const lbl  = document.getElementById('connLbl');
+  if (key) {
+    chip.className = 'conn-chip chip-on';
+    lbl.textContent = 'Connected';
+    toast('API key saved ✓');
+  } else {
+    chip.className = 'conn-chip chip-off';
+    lbl.textContent = 'Not connected';
+  }
+}
+
+/* ── File chosen ── */
+function filesChosen() {
+  const files = document.getElementById('pdfInput').files;
+  const sub   = document.getElementById('dropSub');
+  const btn   = document.getElementById('processBtn');
+  if (files.length) {
+    sub.textContent = `${files.length} file(s) selected`;
+    btn.disabled = false;
+  } else {
+    sub.textContent = 'Multiple files supported';
+    btn.disabled = true;
+  }
+}
+
+/* Drag styles */
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); });
+
+/* ── Process files ── */
+async function processFiles() {
+  if (isProcessing) return;
+  const key   = document.getElementById('apiIn').value.trim();
+  const files = document.getElementById('pdfInput').files;
+
+  if (!key)         { toast('Please save your API key first', 'err'); return; }
+  if (!files.length){ toast('No files selected', 'err'); return; }
+
+  isProcessing = true;
+  const btn = document.getElementById('processBtn');
+  const pw  = document.getElementById('progressWrap');
+  const pb  = document.getElementById('progressBar');
+  const pl  = document.getElementById('progressLbl');
+
+  btn.disabled = true;
+  btn.textContent = 'Processing…';
+  pw.style.display = 'block';
+
+  // Animate progress
+  let pct = 0;
+  const ticker = setInterval(() => {
+    pct = Math.min(pct + Math.random() * 12, 88);
+    pb.style.width = pct + '%';
+    pl.textContent = pct < 30 ? 'Loading PDFs…' : pct < 60 ? 'Splitting chunks…' : 'Building index…';
+  }, 400);
+
+  const form = new FormData();
+  Array.from(files).forEach(f => form.append('pdfs', f));
+
+  try {
+    const res  = await fetch(`/session/${SESSION_ID}/upload/`, {
+      method:'POST',
+      headers:{'X-CSRFToken':CSRF},
+      body: form
+    });
+    const data = await res.json();
+
+    clearInterval(ticker);
+    pb.style.width = '100%';
+    pl.textContent = 'Done!';
+
+    if (data.error) {
+      toast(data.error, 'err');
+    } else {
+      toast(`✓ ${data.chunk_count} chunks indexed from ${data.docs.length} file(s)`);
+      // Add docs to list
+      const dl  = document.getElementById('docList');
+      const nm  = document.getElementById('noDocsMsg');
+      if (nm) nm.remove();
+      data.docs.forEach(d => {
+        const el = document.createElement('div');
+        el.className = 'doc-row';
+        el.id = `doc-${d.id}`;
+        el.innerHTML = `<div class="doc-ico">📄</div>
+          <span class="doc-name">${d.name.length>26?d.name.slice(0,25)+'…':d.name}</span>
+          <button class="doc-del" onclick="deleteDoc(${d.id})">✕</button>`;
+        dl.appendChild(el);
+      });
+      // Update status
+      const sb = document.getElementById('statusBar');
+      sb.className = 'status-bar status-ready';
+      document.getElementById('statusTxt').textContent = 'Ready for queries';
+      document.getElementById('topbarSub').textContent = `${data.docs.length} doc(s) indexed`;
+      // Enable send
+      document.getElementById('sendBtn').disabled = false;
+      // Remove empty state
+      const es = document.getElementById('emptyState');
+      if (es) es.remove();
+      // Show greeting if first index
+      if (!document.getElementById('greetMsg')) {
+        const gi = document.createElement('div');
+        gi.className = 'msg'; gi.id = 'greetMsg';
+        gi.innerHTML = `<div class="av ai">✦</div><div><div class="bub ai">
+          Ready. I've indexed <strong>${data.chunk_count}</strong> chunks.
+          Ask me anything about the content.</div></div>`;
+        document.getElementById('chatInner').prepend(gi);
+      }
+      // Auto-collapse sidebar
+      setTimeout(collapseSidebar, 600);
+    }
+  } catch(e) {
+    clearInterval(ticker);
+    toast('Upload failed: ' + e.message, 'err');
+  }
+
+  setTimeout(() => { pw.style.display='none'; pb.style.width='0'; }, 1500);
+  btn.textContent = '⚡ Index Documents';
+  btn.disabled = false;
+  isProcessing = false;
+}
+
+/* ── Send message ── */
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function appendMsg(role, content) {
+  const ci  = document.getElementById('chatInner');
+  const div = document.createElement('div');
+  div.className = `msg${role==='user'?' user':''}`;
+  if (role === 'user') {
+    div.innerHTML = `<div class="av user">You</div><div class="bub user">${escHtml(content)}</div>`;
+  } else {
+    div.innerHTML = `<div class="av ai">✦</div><div>
+      <div class="bub ai">${escHtml(content)}</div>
+      <div class="bub-meta">DocuChat · AI-generated</div></div>`;
+  }
+  ci.appendChild(div);
+  scrollDown();
+  return div;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+          .replace(/\n/g,'<br>');
+}
+
+function showTyping() {
+  const ci  = document.getElementById('chatInner');
+  const div = document.createElement('div');
+  div.className = 'msg'; div.id = 'typingMsg';
+  div.innerHTML = `<div class="av ai">✦</div>
+    <div class="bub ai"><div class="typing-dots">
+      <span></span><span></span><span></span>
+    </div></div>`;
+  ci.appendChild(div);
+  scrollDown();
+}
+
+function removeTyping() {
+  const t = document.getElementById('typingMsg');
+  if (t) t.remove();
+}
+
+async function sendMessage() {
+  if (isSending) return;
+  const box  = document.getElementById('questionBox');
+  const q    = box.value.trim();
+  if (!q) return;
+
+  isSending = true;
+  box.value = '';
+  box.style.height = 'auto';
+  document.getElementById('sendBtn').disabled = true;
+
+  appendMsg('user', q);
+  showTyping();
+
+  try {
+    const res  = await fetch(`/session/${SESSION_ID}/message/`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json','X-CSRFToken':CSRF},
+      body: JSON.stringify({question: q})
+    });
+    const data = await res.json();
+    removeTyping();
+    if (data.error) {
+      appendMsg('assistant', '⚠️ ' + data.error);
+    } else {
+      appendMsg('assistant', data.answer);
+    }
+  } catch(e) {
+    removeTyping();
+    appendMsg('assistant', '⚠️ Network error: ' + e.message);
+  }
+
+  isSending = false;
+  document.getElementById('sendBtn').disabled = false;
+  document.getElementById('questionBox').focus();
+}
+
+/* ── Clear chat ── */
+async function clearChat() {
+  if (!confirm('Clear all messages in this session?')) return;
+  await fetch(`/session/${SESSION_ID}/clear/`, {
+    method:'POST', headers:{'X-CSRFToken':CSRF}
+  });
+  const ci = document.getElementById('chatInner');
+  // Remove all messages except greeting
+  Array.from(ci.querySelectorAll('.msg:not(#greetMsg)')).forEach(m => m.remove());
+  toast('Chat cleared');
+}
+
+/* ── Delete doc ── */
+async function deleteDoc(docId) {
+  if (!confirm('Remove this document from the session?')) return;
+  const res = await fetch(`/session/${SESSION_ID}/doc/${docId}/delete/`, {
+    method:'POST', headers:{'X-CSRFToken':CSRF}
+  });
+  const data = await res.json();
+  if (data.ok) {
+    const el = document.getElementById(`doc-${docId}`);
+    if (el) el.remove();
+    toast('Document removed');
+  }
+}
+
+/* ── Rename ── */
+async function renameSession(name) {
+  const res  = await fetch(`/api/sessions/${SESSION_ID}/rename/`, {
+    method:'POST',
+    headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
+    body: JSON.stringify({name})
+  });
+  const data = await res.json();
+  document.getElementById('sessTitle').textContent  = data.name;
+  document.getElementById('topbarTitle').textContent = data.name;
+  document.title = data.name + ' — DocuChat';
+  toast('Renamed ✓');
+}
+</script>
+{% endblock %}
